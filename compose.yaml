@@ -1,0 +1,24 @@
+services:
+  lad:
+    build: .
+    init: true
+    environment:
+      LAD_ORIGIN: "${LAD_ORIGIN:-http://127.0.0.1:8790}"
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - lad-data:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid,nodev,mode=1777
+    logging:
+      driver: local
+      options:
+        max-size: "2m"
+        max-file: "2"
+
+volumes:
+  lad-data:

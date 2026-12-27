@@ -1,0 +1,98 @@
+/* Разделы, учётная запись и обратная связь */
+[hidden]{display:none!important}
+:focus[tabindex="-1"]{outline:none}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.top .userLink,.bell{border-radius:50%;position:relative}
+#alertsButton,.top #connect{display:inline-flex}
+.top .userLink{background:#e2ebe2;color:#23483c}
+.top .userLink.selected{background:#17383b;color:#fff}
+.bell i{position:absolute;width:10px;height:10px;right:9px;top:8px;background:#d66b41;border-radius:100%;border:2px solid var(--bg)}
+.bell:hover,.userLink:hover{background:#d8e6d9}
+#alerts{position:sticky;top:0;z-index:20;background:#fff0d6;color:#69310f}
+#alerts>div{border-bottom:1px solid #e8c89d}
+#alerts .outer{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700;gap:12px;padding:8px 0}
+#alerts button{flex:none;padding:9px 14px;border:1px solid #955628;border-radius:12px}
+#alerts small{display:inline-block;font-size:12px;color:inherit}
+.emptyFeed{padding:18px 0}
+.feedItem{display:flex;gap:14px;padding:18px 0 12px;border-bottom:1px solid var(--line);align-items:flex-start}
+.feedItem .tile{height:36px;width:36px;border-radius:12px}
+.feedItem .link{min-height:32px}
+.recovery{margin:8vh auto;text-align:center;width:min(600px,94%);padding:clamp(20px,5vw,56px)}
+.recovery h1{font-size:clamp(27px,4vw,36px);margin:18px auto 12px}
+.recovery .row{justify-content:center;gap:12px;flex-wrap:wrap;margin-top:24px}
+.startGrid{display:grid;grid-template-columns:1.55fr 1fr;gap:20px}
+.learnHero{border-radius:var(--r);position:relative;display:flex;align-items:center;min-height:264px;isolation:isolate}
+.learnHero>div{padding:30px 34px;width:100%;z-index:1}
+.learnHero .art{opacity:.79;right:-8%;height:auto;width:56%;bottom:0;top:auto;mask-image:linear-gradient(to right,transparent 4%,#000 85%)}
+.learnHero .overline{color:#c3dfca;font-size:12px}
+.learnHero h1{margin:16px 0 10px;max-width:76%;font-size:clamp(32px,3.8vw,46px);line-height:1.11;overflow-wrap:anywhere}
+.learnHero p{color:#d8ede2;font-size:15px}
+.learnHero .row{margin-top:24px;gap:16px;flex-wrap:wrap}
+.learnHero .cta{width:auto;padding:13px 22px;gap:9px;min-height:50px;font-size:16px}
+.learnHero .link{color:white;background:#193f3fea;border-radius:14px;padding:9px 11px;text-align:left}
+.quick{padding:26px 28px;display:flex;justify-content:center;flex-direction:column;min-width:0}
+.quick h2{margin:7px 0 20px;font-size:29px}
+.quick .duration{gap:6px;margin-bottom:16px}
+.quick .duration button{flex:1;flex-direction:column;gap:0;min-width:0;border-color:var(--line);background:#f6f7f3;color:var(--ink);font-weight:800;font-size:17px;padding:8px 3px}
+.quick .duration button.chosen,.quick .duration button:hover{background:#d9ecda;border-color:#95b9a2;color:#184b35}
+.quick .duration small{font-weight:600;font-size:11px}
+.quick .cta{background:var(--ink);color:#fff;font-size:16px;min-height:50px}
+.quick .cta:hover{background:#295351}
+.courseTitle{font-weight:800;letter-spacing:inherit;text-align:left;justify-content:flex-start}
+.courseTitle:hover{text-decoration:underline;text-underline-offset:5px}
+.curriculum h2{margin:7px 0 10px}
+.curriculum p{font-size:15px;margin-bottom:16px}
+.outlineRow{gap:12px;text-align:left;width:100%;min-height:50px;padding:12px 10px;border-top:1px solid var(--line);font-size:15px}
+.outlineRow .number{width:24px;font-variant-numeric:tabular-nums;color:#5b736b}
+.outlineRow.current{border-radius:14px;background:#e4f2dc;border-color:transparent}
+.outlineRow.passed svg{color:#348050}
+.profileGrid p{margin:12px 0 16px}
+.profileGrid .link{display:flex;justify-content:flex-start;gap:10px;margin-top:10px}
+@media(min-width:901px) and (max-width:1140px){
+ .top{gap:6px}.top .gap8{gap:1px}.top .midibtn{padding:9px 11px}
+ .top .midibtn span{max-width:74px}
+ .top nav a[data-route]{padding:10px 9px;gap:5px;font-size:14px}
+ .top nav{gap:0}
+}
+@media(min-width:901px) and (max-width:978px){.top nav a[data-route] svg{display:none}}
+@media(max-width:940px){
+ .startGrid{grid-template-columns:1.28fr 1fr;gap:14px}
+ .learnHero>div,.quick{padding:22px}
+ .learnHero .row{gap:8px}
+ .learnHero .cta{padding:12px 15px}
+ .learnHero h1{font-size:33px;max-width:92%}
+ .quick h2{font-size:24px}
+}
+@media(max-width:740px){
+ .startGrid{display:block}
+ .learnHero{min-height:210px}
+ .learnHero .overline{font-size:10px}
+ .learnHero .row{margin-top:18px}
+ .learnHero h1{max-width:87%;font-size:30px;margin:10px 0}
+ .learnHero p{font-size:13px}
+ .learnHero .cta{font-size:14px;min-height:44px}
+ .learnHero .link{font-size:13px;padding:7px 9px}
+ .quick{margin-top:14px}
+ .quick h2{margin:0 0 14px;font-size:23px}
+ .quick .micro{display:none}
+ .quick .duration{margin-bottom:12px}
+ .quick .duration button{flex-direction:row;align-items:baseline;gap:3px}
+ .quick .cta{font-size:15px;min-height:44px;padding:11px}
+ #alerts .outer{font-size:13px;gap:8px}
+ #alerts button{max-width:38%;padding:8px}
+}
+@media(max-width:460px){
+ .top .midibtn span{max-width:68px}
+ .learnHero>div,.quick{padding:18px}
+ .learnHero .row{gap:6px}
+ .quick .duration button{flex-direction:column;gap:0;align-items:center;font-size:15px}
+}
+@media(max-width:382px){
+ .top .midibtn{padding:8px 10px;gap:6px}
+ .top .midibtn span{max-width:45px}
+ .top .brand{font-size:22px;gap:5px}
+ .top .brand svg{width:27px}
+ .learnHero .link{background:none;padding:5px 0}
+ .learnHero h1{font-size:27px}
+ .learnHero p{font-size:12px}
+}

@@ -1,0 +1,57 @@
+.courseLink,.pathTop,.pathExtras,.pathBudget,.pathDays{display:flex;align-items:center;justify-content:space-between}
+.courseLink{padding:20px 24px;width:100%;margin:12px 0 24px;background:#d7f0db;border-radius:20px;gap:14px}
+.courseLink strong{font-size:20px;margin-top:5px}
+.courseLink small{margin-top:0;color:#315d4a}
+.courseLink:hover{background:#c9e8d0}
+.pathTop{gap:10px;font-size:14px;font-weight:700;color:#44665d}
+.pathMeter{height:5px;border-radius:4px;background:#dce7dc;margin:3px 0 22px;overflow:hidden}
+.pathMeter i{display:block;background:var(--green);height:100%}
+.pathGrid,.pathGoals{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}
+.pathGrid>*{min-width:0}
+.pathNav label{font-size:0}
+.pathGrid select{font-family:inherit;font-weight:800;font-size:16px;border:1px solid #d5e0d9;background:#fff;border-radius:12px;min-height:44px;width:100%;padding:8px 12px}
+.pathNav select{font-size:20px}
+.pathDays,.pathBudget{gap:4px}
+.pathDays{margin:12px 0 18px}
+.pathDays :is(button,a:where([data-route])),.pathBudget :is(button,a:where([data-route])){flex:auto;font-size:14px;border-radius:12px;min-height:44px;white-space:nowrap}
+.pathDays :is(button,a:where([data-route])).on{background:#d6e8df;color:#165b41}
+.pathLead{position:relative;overflow:hidden;padding:32px;background:#163b39;color:#fff;border-radius:var(--r)}
+.pathLead .micro{color:#c3dfca}
+.pathLead h1{font-size:clamp(28px,3.2vw,40px);margin:12px 0 16px}
+.pathLead p{color:#eff7ef;line-height:1.6}
+.pathBudget{padding:3px;border-radius:14px;background:#31514e;margin:20px 0 15px}
+.pathBudget :is(button,a:where([data-route])).on{color:#163b39;background:#fff}
+.pathLead .cta{width:100%;border-radius:14px;background:var(--lime);color:var(--ink)}
+.pathLead .link{color:#d8f6dd}
+.pathTip,.pathStatus{margin-top:12px;font-size:13px;color:#c5ddda}
+.pathStatus{color:var(--muted)}
+.pathExtras{margin-top:5px;flex-wrap:wrap}
+.pathSteps,.pathSettings{padding:21px 24px}
+.pathSteps>.row{margin-bottom:6px}
+.pathSteps .tiny{padding-top:12px}
+.pathSteps>.row b,.pathResult{color:#2c7658}
+.pathSettings{margin-top:14px}
+.pathSettings summary{font-weight:800;font-size:16px}
+.pathSettings summary svg{display:inline-block;vertical-align:middle;margin:0 6px}
+.pathSettings label,.pathSettings p{display:block;margin-top:16px;font-size:14px}
+.pathSettings select{margin-top:6px}
+.pathGoals{padding:24px 0;margin-top:16px;border-top:1px solid #d4dfd4}
+.pathGoals h3{font-size:17px}
+.pathGoals p{margin-top:5px;color:#425e56}
+.selfcheck{margin-top:20px}
+.selfcheck p{margin:8px 0 16px}
+.selfcheck .link{padding:5px 12px}
+.pathLead .selfcheck{border-top:1px solid #ffffff3d;padding-top:16px}
+@media(max-width:850px){
+.pathGrid,.pathGoals{grid-template-columns:1fr;gap:14px}
+.pathSteps,.pathSettings,.pathLead{padding:20px}
+.pathNav select{font-size:16px}
+.pathMeter{margin-bottom:14px}
+.pathDays{margin:6px 0 10px}
+.pathBudget :is(button,a:where([data-route])),.pathDays :is(button,a:where([data-route])){font-size:13px}
+.pathLead p{font-size:15px}
+.pathTop,.pathTop .link{font-size:12px}
+.pathTop span{text-align:right}
+.pathExtras .link{font-size:13px}
+}
+@media(max-width:380px){.pathDays :is(button,a:where([data-route])),.pathBudget :is(button,a:where([data-route])){font-size:11px}.pathLead{padding:16px}.pathLead .cta{padding:12px 8px;font-size:15px}}

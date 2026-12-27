@@ -1,0 +1,8 @@
+{
+  "name":"lad-studio",
+  "type":"module",
+  "private":true,
+  "version":"3.0.0",
+  "engines":{"node":">=24.2"},
+  "scripts":{"start":"node server.mjs","test":"node --test *.test.mjs"}
+}

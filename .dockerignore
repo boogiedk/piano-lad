@@ -1,0 +1,14 @@
+**
+!app/
+!app/**
+!package.json
+!db.mjs
+!health.mjs
+!logger.mjs
+!security.mjs
+!server.mjs
+!users.mjs
+**/.env*
+**/*.sqlite*
+**/private
+**/data

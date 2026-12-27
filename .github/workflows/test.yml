@@ -1,0 +1,33 @@
+name: Проверка Лада
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Сборка и запуск с пустой базой
+        run: docker compose up -d --build --wait --wait-timeout 90
+      - name: Вход и сохранение после пересоздания контейнера
+        run: node .github/compose-check.mjs
+      - name: Тесты на той же версии Node.js
+        run: |
+          base=$(awk 'NR == 1 {print $2}' Dockerfile)
+          docker run --rm -v "$PWD:/work:ro" -w /work "$base" npm test
+      - name: Состояние приложения при ошибке
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail 30 lad
+      - name: Остановка тестового экземпляра
+        if: always()
+        run: docker compose down
