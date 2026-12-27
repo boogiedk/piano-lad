@@ -5,7 +5,7 @@ import {nav,routeLink} from './links.js'
 import {book,topicView,theorySession} from './theory.js'
 import {sections,lessonPath,topicPath,exercisePath} from './routes.js'
 import {log,prefs} from './storage.js'
-import {activity,levels,pieces,schedule} from './material.js'
+import {activity,levels,repertoire,schedule} from './material.js'
 import {icon,hero} from './art.js'
 import {summary} from './playerView.js'
 
@@ -15,7 +15,7 @@ function courseIntro(){
  return `<article class="hero learnHero">${hero()}<div>
  <div class="overline">Первые шаги за пианино</div>
  <h1>${esc(done?'Курс пройден':c.name)}</h1>
- <p>${done?'Можно повторить любое занятие.':'Неделя '+(c.week+1)+' · Занятие '+(id+1)+' из '+cards.length+' · '+p.length+' мин'}</p>
+ <p>${done?'Можно повторить любое занятие.':'Раздел '+(c.week+1)+' · Занятие '+(id+1)+' из '+cards.length+' · 6 шагов'}</p>
  <div class="row">${routeLink(done?sections.syllabus:lessonPath(id),'pathOpen',icon('book',19)+(done?'Повторить курс':text),'cta lime')}
  ${done?'':nav('page:syllabus','Программа курса','link')}</div>
  </div></article>`
@@ -24,9 +24,9 @@ function syllabus(){
  const id=recommended()
  return `<div class="pathTop">${nav('courseCatalog','‹ Все курсы','link')}<span>Пройдено занятий · ${prefs.courseMarks.length} из ${cards.length}</span></div>
  <div class="heading"><div><h1>Первые шаги за пианино</h1>
- <p>За восемь недель разберёшь пьесу «Течение» для двух рук и попробуешь прочитать незнакомый нотный текст. Выбирай свой темп.</p></div>
+ <p>За восемь разделов разберёшь пьесу «Течение» для двух рук и попробуешь прочитать незнакомый нотный текст. Выбирай свой темп.</p></div>
  ${routeLink(lessonPath(id),'pathOpen',icon('play',16)+'К занятию '+(id+1),'cta mini')}</div>
- <div class="two curriculum">${weeks.map((w,i)=>`<section class="paper pad"><div class="micro">Неделя ${i+1}</div><h2>${esc(w.name)}</h2><p>${esc(w.goal)}</p>
+ <div class="two curriculum">${weeks.map((w,i)=>`<section class="paper pad"><div class="micro">Раздел ${i+1}</div><h2>${esc(w.name)}</h2><p>${esc(w.goal)}</p>
  ${cards.filter(c=>c.week===i).map(c=>{
  const done=prefs.courseMarks.includes(c.id),active=c.id===id&&!done
  return nav('pathDay:'+c.id,`<span class="number">${c.id+1}</span><span class="stretch">${esc(c.name)}${active?'<small>Текущее занятие</small>':''}</span>${done?'<span class="srOnly">Пройдено</span>':''}${icon(done?'check':'right',17)}`,'outlineRow'+(active?' current':done?' passed':''))
@@ -77,7 +77,7 @@ export function buildSession(route){
   case 'topic':return theorySession(route.topic)
   case 'quick':return {plan:schedule(route.minutes,log.rows,currentLevel()),title:route.title}
   case 'single':return {plan:[{key:route.key,limit:route.seconds??(route.key==='flash'?45:0)}],title:route.title}
-  case 'sequence':return {plan:(route.favs?prefs.queue:pieces.map(p=>p.id)).map(key=>({key})),title:route.title}
+  case 'sequence':return {plan:(route.favs?prefs.queue:repertoire().flatMap(([,items])=>items.map(p=>p.id))).map(key=>({key})),title:route.title}
   default:throw Error('Missing session')
  }
 }

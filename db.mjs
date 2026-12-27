@@ -17,11 +17,12 @@ export function mergePreferences(previous, patch, previousQueue) {
     const saved = Array.isArray(previous[field]) ? previous[field] : []
     output[field] = [...new Set([...saved, ...patch[field]])]
   }
-  for (const field of ['notes', 'answers']) {
+  for (const field of ['notes', 'answers', 'lessonHints']) {
     if (!patch[field]) continue
     const items = { ...previous[field] }
     for (const [id, value] of Object.entries(patch[field])) {
       if (!/^\d{1,2}$/.test(id)) continue
+      if (field === 'lessonHints' && Number(id) < 40 && Number.isInteger(value) && value >= 0 && value < 128) items[id] = value
       if (field === 'notes' && typeof value === 'string') items[id] = value
       if (field === 'answers' && Number.isSafeInteger(value)) items[id] = Math.max(value, Number(items[id]) || 0)
     }

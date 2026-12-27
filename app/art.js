@@ -56,6 +56,7 @@ export function hero(){
  <g transform="translate(267 108)rotate(10)" fill="#132f31"><ellipse rx="15" ry="10" transform="rotate(-24)"/><path d="M10 0v-59q16 12 30 16L39-25Q21-33 15-37V0Z"/></g></svg>`
 }
 export function cover(i){
+  i=i%11
   const bg=['#ffc999','#b0d7fe','#d1ef97','#dabee9','#ffab93','#85cfba','#f7de8c','#9dc1f2','#e1b4ae','#b4dfcf','#ffdfa0'][i]
   const ink=['#d95d40','#2f6186','#46665c','#62437c','#a9452c','#215554','#ae732e','#3d5696','#753a50','#31544b','#995331'][i]
   return `<svg class="cover" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/><circle cx="${28+(i*19)%49}" cy="32" r="20" fill="#fffae5"/>${[0,1,2,3].map(j=>`<path d="M-10 ${48+j*16} Q${10+8*i} ${(j+i)%2?114:8} 115 ${30+j*16}V120H-10Z" fill="${ink}" opacity="${.38+ j*.2}"/>`).join('')}${spark(74,17,.6)}${spark(25,75,.8)}</svg>`

@@ -1,12 +1,14 @@
+import {pieces} from './material.js'
 import { ApiError, requestApi } from './api.js'
 export { week, dayKey } from './dates.js'
 
 const initial = {
   duration: 10, bpm: 64, level: -1, names: 'both', hints: true, volume: 55, queue: [],
   lessons: [], courseMarks: [], courseTempo: 0, game: '', budget: 45, midi: false,
-  answers: {}, notes: {},
+  answers: {}, notes: {}, lessonHints: {}, idleSeconds: 30, support: -1,
 }
 const allowed = {
+  idleSeconds: [30, 1800],
   game: ['', 'read', 'bass', 'ear', 'echo', 'theory'], names: ['both', 'ru', 'latin'],
   budget: [30, 40, 45, 60], duration: [5, 10, 15, 20, 30], level: [-1, 0, 1, 2],
   courseTempo: [0, 40, 44, 48, 52, 56, 60, 64, 72, 80],
@@ -72,7 +74,7 @@ function parse(raw) {
   for (const key of ['lessons', 'courseMarks', 'queue']) {
     if (!Array.isArray(raw[key])) continue
     const values = raw[key].filter(value => key === 'queue'
-      ? typeof value === 'string' && /^piece(?:[0-9]|10)$/.test(value)
+      ? pieces.some(piece => piece.id === value)
       : Number.isInteger(value) && value >= 0 && value < (key === 'lessons' ? 20 : 40))
     output[key] = [...new Set(values)]
   }
@@ -80,6 +82,12 @@ function parse(raw) {
     if (!raw[key] || typeof raw[key] !== 'object') continue
     output[key] = Object.fromEntries(Object.entries(raw[key]).filter(([index, value]) =>
       /^\d{1,2}$/.test(index) && (key === 'notes' ? typeof value === 'string' : Number.isInteger(value))))
+  }
+  const validMask = value => Number.isInteger(value) && value >= 0 && value <= 127
+  output.support = validMask(raw.support) ? raw.support : -1
+  if (raw.lessonHints && typeof raw.lessonHints === 'object') {
+    output.lessonHints = Object.fromEntries(Object.entries(raw.lessonHints).filter(([id, value]) =>
+      /^(?:[0-9]|[1-3][0-9])$/.test(id) && validMask(value)))
   }
   return output
 }
@@ -158,7 +166,7 @@ function mergeRecoveredPref(field, baseline, local, remote) {
   if (field === 'lessons' || field === 'courseMarks') {
     return { value: [...new Set([...remote, ...local])], conflict: false }
   }
-  if (field === 'answers' || field === 'notes') {
+  if (field === 'answers' || field === 'notes' || field === 'lessonHints') {
     const value = { ...remote }
     let conflict = false
     for (const key of new Set([...Object.keys(baseline), ...Object.keys(local)])) {
@@ -290,7 +298,7 @@ async function writePending(token, userId) {
         payload.prefs = {}
         for (const [, { field, value }] of fields) {
           // Две вкладки могут работать с разными уроками одновременно.
-          const perLesson = field === 'notes' || field === 'answers'
+          const perLesson = field === 'notes' || field === 'answers' || field === 'lessonHints'
           payload.prefs[field] = perLesson
             ? Object.fromEntries(Object.entries(value).filter(([id, item]) => !same(confirmed[field][id], item)))
             : value

@@ -134,7 +134,7 @@ document.addEventListener('input',e=>{
  if(e.target.id==='reflection'){clearTimeout(noteTimer);noteTimer=setTimeout(saveNote,500)}
 })
 document.addEventListener('change',e=>{
- if(e.target.id.startsWith('path'))pathChange(e.target,updateShell,router.go)
+ if(e.target.id.startsWith('path')||e.target.matches('.pathSettings [data-hint]'))pathChange(e.target,updateShell,router.go)
  if(e.target.id==='reflection')saveNote()
 })
 document.addEventListener('submit',async e=>{

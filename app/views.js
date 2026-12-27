@@ -1,5 +1,5 @@
 import {icon,logo,cover} from './art.js'
-import {activities,activity,pieces,levels,times,schedule,analysis,accuracy} from './material.js'
+import {activities,activity,pieces,repertoire,levels,times,schedule,analysis,accuracy} from './material.js'
 import {log,prefs,week} from './storage.js'
 import {clock,total,percent} from './play.js'
 import {pitch,score,keyboard} from './score.js'
@@ -64,19 +64,26 @@ export function library(filter,catalog){
 
 export function playlist(only){
  const {done}=analysis(log.rows)
- const list=only?prefs.queue.map(activity).filter(Boolean):pieces
- return head('Пьесы','Учебные миниатюры от первых шагов до игры двумя руками.',list.length?routeLink((only?playlistPath:sections.pieces)+'/play','sequence',icon('playList')+(only?'Играть плейлист':'Играть подряд'),'cta mini'):'')+
+ const groups=only?[['',prefs.queue.map(activity).filter(Boolean)]]:repertoire()
+ const list=groups.flatMap(([,items])=>items)
+ return head('Пьесы','Послушай пьесу целиком, разбери трудные такты и сыграй в темпе. В песнях можно подпевать.',list.length?routeLink((only?playlistPath:sections.pieces)+'/play','sequence',icon('playList')+(only?'Играть плейлист':'Играть подряд'),'cta mini'):'')+
  `<div class="segments">${ctl('tab:all','Все пьесы',!only)}${ctl('tab:fav','Мой плейлист · '+prefs.queue.length,only)}</div>
- <div class="two">${list.map(p=>`<article class="paper piece">
- ${nav('single:'+p.id,cover(pieces.indexOf(p))+`<span class="stretch"><small>${p.bass?'Две руки':'Одна рука'} · ${p.bpm} уд/мин</small><h3>${p.name} ${done.has(p.id)?icon('check',16):''}</h3><span>${p.tag}</span></span>`,'pieceBtn')}
+ ${groups.filter(([,items])=>items.length).map(([title,items])=>`<section class="repertoire">${title?`<h2>${title}</h2>`:''}<div class="two">${items.map(p=>`<article class="paper piece">
+ ${nav('single:'+p.id,cover(pieces.indexOf(p))+`<span class="stretch"><small>${p.hasLyrics?'Со словами':p.bass?'Две руки':'Одна рука'} · ${p.bpm} уд/мин</small><h3>${p.name} ${done.has(p.id)?icon('check',16):''}</h3><span>${esc(p.source||p.tag)}</span></span>`,'pieceBtn')}
  <div class="pieceActions">${ib('fav:'+p.id,'heart',prefs.queue.includes(p.id)?'Убрать из плейлиста':'В плейлист',prefs.queue.includes(p.id)?'liked':'')}${ib('sample:'+p.id,'volume','Послушать пьесу')}</div>
- </article>`).join('')}</div>${!list.length?`<div class="paper blank"><h2>Собери свой плейлист</h2><p>Отметь пьесы сердечком в нужном порядке.</p>${nav('tab:all','Выбрать пьесы','cta')}</div>`:''}`
+ </article>`).join('')}</div></section>`).join('')}${!list.length?`<div class="paper blank"><h2>Собери свой плейлист</h2><p>Отметь пьесы сердечком в нужном порядке.</p>${nav('tab:all','Выбрать пьесы','cta')}</div>`:''}`
 }
 function cells(info){
  return `<div class="metrics">${info.map(([v,k])=>`<div><h2>${esc(v)}</h2><small>${k}</small></div>`).join('')}</div>`
 }
 function blockNote(b){
  const parts=[]
+ if(b.best!=null&&b.rounds>1)parts.push('Лучшая проба '+Number(b.best)+'%')
+ if(b.timed)parts.push('В темпе')
+ for(const [key,name] of [['pitch','Ноты'],['timing','Ритм'],['release','Длительность']]){
+   const value=b[key]
+   if(value?.total)parts.push(name+' '+Number(value.ok)+' из '+Number(value.total))
+ }
  if(b.first!=null)parts.push('Первая проба '+Number(b.first)+'%')
  if(b.bassHeld||b.bassShort)parts.push('Бас выдержан '+Number(b.bassHeld||0)+' из '+(Number(b.bassHeld||0)+Number(b.bassShort||0)))
  if(b.longGaps)parts.push('Длинных пауз при выбранном темпе — '+Number(b.longGaps))

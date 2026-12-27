@@ -43,7 +43,7 @@ for(const [i,t] of topics.entries()){
  const path=register(topicPath(i),'topic',t.title,{topic:i})
  register(path+'/practice','play',t.title,{mode:'topic',topic:i,parent:path})
 }
-for(const [i,[name]] of weeks.flatMap(w=>w.days).entries()){
+for(const [i,{name}] of weeks.flatMap(w=>w.days).entries()){
  const path=register(lessonPath(i),'path','Занятие '+(i+1)+' · '+name,{day:i})
  const play=(tail,slot,whole=false)=>register(path+tail,'play',name,{mode:'course',day:i,parent:path,slot,whole})
  play('/play');play('/repeat',undefined,true)
@@ -51,7 +51,7 @@ for(const [i,[name]] of weeks.flatMap(w=>w.days).entries()){
 }
 for(const a of [...activities,...pieces]){
  const parent=a.type==='piece'?sections.pieces:filters[a.type]
- const slug=a.type==='piece'?pieceNames[Number(a.id.slice(5))]:a.id
+ const slug=a.type==='piece'?(pieceNames[Number(a.id.slice(5))]??a.id):a.id
  paths.set(a.id,register(parent+'/'+slug,'play',a.name,{mode:'single',key:a.id,parent}))
 }
 for(const minutes of times)register(quickPath(minutes),'play','Практика · '+minutes+' мин',{mode:'quick',minutes,parent:'/'})

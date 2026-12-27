@@ -1,13 +1,13 @@
-import {restTime} from './pathUI.js'
+import {hints,hintSettings,saveHints,resultPanel,rangeLabel,barsOf,lyrics} from './coaching.js'
 import {createMidi} from './midi.js'
 import {prefs,persist,log} from './storage.js'
-import {activity,analysis,levels} from './material.js'
-import {Session,hasChoices,mask,clock} from './play.js'
+import {activity,analysis,levels,study} from './material.js'
+import {Session,mask,clock} from './play.js'
 import {accountBox,connection,currentLevel,btn,ib,esc} from './views.js'
 import {player,questionBox,drawScore,goalText,feedback,refreshInfo,config} from './playerView.js'
 import {silenceDemo} from './theory.js'
 import {icon} from './art.js'
-import {pitch} from './score.js'
+import {pitch,sections} from './score.js'
 import {toast,notice,diagnose,hideToast} from './notifications.js'
 
 // Одно подключение MIDI на вкладку. Время упражнения и ноты живут в Session.
@@ -15,37 +15,18 @@ export function createPlayer({audio,onEnd,updateShell}){
 const $=sel=>document.querySelector(sel)
 const root=$('#root'),dialog=$('#modal')
 let s=null,popup='',held=new Map(),notes=new Map(),recent='',pedal=false
-let selectedInput='',wake=null,breakTick=null,previousMidi='idle'
-let preview=null,nonce=0,lastSync=0,compact=innerWidth<=640,visualBeat=0
+let selectedInput='',wake=null,previousMidi='idle'
+let preview=null,whole=null,nonce=0,lastSync=0,compact=innerWidth<=640
 let midi=createMidi({onInput:input,onStatus:statusChanged})
-function roundHint(session){
- if(session.roundTask)return session.roundTask
- const b=session.block
- if(b.miss>0&&session.round%3===1)return 'После ошибки замедли темп. Сыграй переход ещё раз и верни ровный счёт.'
- if(b.bassShort&&session.round%2===0)return 'Удерживай бас до следующего такта. Вслух считай все четыре доли.'
- if(session.item.type==='piece'&&!session.graded&&session.round%4===2)return 'Сохрани тот же темп. Теперь попробуй сыграть без подсказок на клавишах.'
- if(session.round%3===0)return session.plan[session.index].cue
- return session.isPulse?'Следи за первой долей такта. Продолжай в общем пульсе.':'Взгляни на следующую ноту заранее. Играй ровно, без спешки.'
-}
-function intermission(){
- pause(false)
- const until=Date.now()+restTime(s.plan[s.index].courseLength)*60000
- modal('break','Перерыв',`<p>Убери руки с клавиш. Отдохни, затем переходи к следующей части.</p><h2 class="breaktime" id="breaktime"></h2>${btn('resume','Продолжить','cta full')}${btn('finish','Закончить на сегодня','link full')}`)
- const step=()=>{
-  const seconds=Math.max(0,Math.ceil((until-Date.now())/1000))
-  if($('#breaktime'))$('#breaktime').textContent=seconds?clock(seconds):'Можно продолжать'
-  if(!seconds)clearInterval(breakTick)
- }
- step();breakTick=setInterval(step,500)
-}
 function modal(key,h,html){
  popup=key
  dialog.innerHTML=`<div class="row between"><h2 id="modalHeading">${h}</h2>${ib('close','close','Закрыть')}</div>${html}`
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-function close(){clearInterval(breakTick);popup='';if(dialog.open)dialog.close();dialog.replaceChildren()}
+function close(){popup='';if(dialog.open)dialog.close();dialog.replaceChildren()}
 function dismiss(){
+ if(popup==='result'){redo(s.retry());return}
  if(popup==='sound'){close();finish();return}
  close()
  if(s&&s.paused)resume()
@@ -57,10 +38,11 @@ function showSettings(){
  <p class="tiny">В режиме «Авто» сложность растёт после успешного теста на чтение с листа. Начни с «Первых шагов», если давно не играл.</p>
  <label class="field">Ноты<select id="names">${[['both','до · C4'],['ru','до, ре, ми'],['latin','C4, D4, E4']].map(([v,n])=>`<option value="${v}" ${v===prefs.names?'selected':''}>${n}</option>`).join('')}</select></label>
  <label class="field">Подсказки на клавишах<input id="showhints" type="checkbox" ${prefs.hints?'checked':''}></label>
+ <label class="field">Автопауза после тишины<select id="idleSeconds"><option value="30">30 секунд</option><option value="1800" ${prefs.idleSeconds===1800?'selected':''}>30 минут</option></select></label>
  <label>Темп упражнений · <b id="bpmValue">${prefs.bpm}</b> уд/мин<input id="bpm" type="range" min="40" max="140" step="2" value="${prefs.bpm}"></label>
  <label>Громкость приложения · <b id="volValue">${prefs.volume}</b>%<input id="vol" type="range" value="${prefs.volume}"></label>
  ${btn('save','Сохранить','cta full')}${btn('midi',icon('piano')+'Инструмент и проверка MIDI','secondary full')}
- ${accountBox()}<p class="tiny">Лад 3.0 · Звук инструмента идёт с самого пианино. Цифры у нот подсказывают пальцы. MIDI не проверяет аппликатуру и посадку.</p>
+ ${accountBox()}<p class="tiny">Лад 3.1 · Звук инструмента идёт с самого пианино. Цифры у нот подсказывают пальцы. MIDI не проверяет аппликатуру и посадку.</p>
  <div class="tiny">Шрифты · <a target="_blank" href="/assets/manrope.txt">Manrope</a> и <a target="_blank" href="/assets/bravura.txt">Bravura</a> · SIL OFL</div>`)
 }
 function midiDetails(){
@@ -110,7 +92,7 @@ async function requestWake(){
 function releaseWake(){wake?.release().catch(()=>{});wake=null}
 function stopSounds(){
  silenceDemo()
- nonce++;preview=null;held.clear();notes.clear();audio.stop()
+ nonce++;preview=null;whole=null;held.clear();notes.clear();audio.stop()
  document.querySelectorAll('.pressed').forEach(e=>e.classList.remove('pressed'))
 }
 function run(plan,title,options={}){
@@ -118,7 +100,7 @@ function run(plan,title,options={}){
  if(prefs.midi&&midi.getStatus().state!=='connected')midi.connect()
  audio.unlock()
  s=new Session(plan,options.level??currentLevel(),analysis(log.rows).weak,title,prefs.bpm)
- s.owner=log.scope
+ s.owner=log.scope;s.idleSeconds=prefs.idleSeconds
  if(options.loop)s.loop=true
  if(options.lesson!=null)s.record.lesson=options.lesson
  document.body.classList.add('playing')
@@ -133,23 +115,30 @@ function renderPlayer(){
 }
 function lightKeys(){
  if(!s||!$('#keys'))return
- const show=prefs.hints&&!s.graded&&!mask(s.key)
- const targets=s.events[preview??s.pos]?.notes||[]
+ const h=hints(s),show=h.target
+ const targets=(whole||s.events)[preview??s.pos]?.notes||[]
  document.querySelectorAll('#keys .key').forEach(el=>{
   const n=+el.dataset.note
   el.classList.toggle('expected',show&&targets.includes(n))
-  el.classList.toggle('pressed',notes.has(n))
+  el.classList.toggle('pressed',h.pressed&&notes.has(n))
  })
 }
 function repaint(){
- if(!s||s.ended)return
+ if(!s||s.ended||s.phase==='result')return
  refreshInfo(s)
- if(hasChoices(s.key)){$('#question').innerHTML=questionBox(s,preview!==null);return}
- $('#goal').textContent=goalText(s,preview!==null)
- $('#score').innerHTML=drawScore(s,preview)
+ if($('#question')){$('#question').innerHTML=questionBox(s,preview!==null);return}
+ const text=preview!==null&&whole?'Слушай целиком · '+s.bpm+' уд/мин':goalText(s,preview!==null)
+ $('#goal').textContent=text
+ $('#score').innerHTML=drawScore(s,preview,whole)
+ const words=$('#lyrics')
+ words.innerHTML=hints(s).lyrics&&s.item.hasLyrics?lyrics(whole||s.events,preview??s.pos):''
+ words.hidden=!words.innerHTML
  $('#feedback').textContent=feedback(s)
  $('#feedback').classList.toggle('badtext',s.bad)
- if($('#listen'))$('#listen').innerHTML=preview===null?icon('volume',18)+'Послушать':icon('pause',18)+'Остановить'
+ if($('#listen'))$('#listen').innerHTML=preview===null||whole?icon('volume',18)+(s.item.type==='piece'?'Фрагмент':'Послушать'):icon('pause',18)+'Стоп'
+ if($('#listenAll'))$('#listenAll').innerHTML=whole?icon('pause',18)+'Стоп':icon('volume',18)+'Целиком'
+ const start=$('#start-count')
+ if(start)start.hidden=s.phase!=='ready'||preview!==null
  lightKeys()
 }
 function checkpoint(){
@@ -168,21 +157,36 @@ function finish(){
  document.body.classList.remove('playing')
  onEnd(session.summary.ok+session.summary.miss?session:null)
 }
+function showResult(){
+ checkpoint();releaseWake()
+ const label=s.attempt.practice?'Повтор перехода':s.item.type==='piece'?rangeLabel(s.from,s.to||barsOf(s.item)):s.item.name
+ modal('result',esc(label),resultPanel(s))
+}
 function handle(change){
  if(!change||!s)return
  if(change==='finished'){finish();return}
- if(change==='block'){
-  stopSounds();checkpoint();renderPlayer();toast('Дальше · '+s.item.name)
-  if(s.inCourse&&s.block.slot===3&&s.index>0&&s.plan[s.index-1].slot<3){intermission();return}
+ if(change==='result'){showResult();return}
+ if(change==='block'||change==='round'){
+  stopSounds();checkpoint();renderPlayer();requestWake()
   if(s.silent)listen()
  }else if(change==='idle'){pause();toast('Пауза без нажатий')}
- else if(change==='listen'){repaint();listen()}
- else if(change==='round'){if(s.inCourse&&s.item.type==='piece')renderPlayer();else repaint();if(s.inCourse&&s.round>0&&$('#stageHint'))$('#stageHint').textContent=roundHint(s)}
+ else if(change==='listen'){renderPlayer();listen()}
+ else if(s.key==='ear')renderPlayer()
  else repaint()
 }
-async function listen(){
- if(!s)return
- if(preview!==null){stopSounds();s.halt();repaint();return}
+function cancelPreview(){
+ if(preview===null)return
+ stopSounds()
+ s.endListen(performance.now(),false)
+ repaint()
+}
+async function listen(full=false){
+ if(!s||s.phase==='result')return
+ if(preview!==null){
+   const same=!!whole===full
+   cancelPreview()
+   if(same)return
+ }
  const id=++nonce,session=s
  const ok=await audio.unlock()
  if(s!==session||id!==nonce||s.paused)return
@@ -195,23 +199,40 @@ async function listen(){
    }else toast(!ok?'Включи звук и нажми «Послушать»':'Увеличь громкость в настройках')
    return
  }
- if(!s.silent)s.halt()
+ s.beginListen(performance.now())
+ whole=full?study(s.item):null
  preview=0;repaint()
- audio.play(s.events,s.silent?Math.max(s.bpm,80):s.bpm,{
-  onStep:i=>{if(id===nonce){preview=i;repaint()}},
-  onEnd:()=>{if(id===nonce&&s){preview=null;s.listened=true;repaint()}}
- })
+ const end=()=>{
+   if(id!==nonce||s!==session)return
+   preview=null;whole=null;s.endListen(performance.now());s.listened=true;repaint()
+ }
+ if(!audio.play(whole||s.events,s.silent?Math.max(s.bpm,80):s.bpm,{
+  onStep:i=>{if(id===nonce){preview=i;repaint()}},onEnd:end
+ })){end();toast('Не удалось воспроизвести. Проверь звук.')}
 }
 function pause(open=true){
- if(!s)return
- stopSounds()
- s.paused=true;s.halt();releaseWake();checkpoint()
- if(open)modal('pause','Пауза',`<p>${s.item.name} · ${clock(s.record.duration)}</p>${btn('resume',icon('play',18)+'Продолжить','cta full')}${btn('finish','Завершить занятие','secondary full')}`)
+ if(!s||s.phase==='result')return
+ cancelPreview();stopSounds()
+ s.pause(performance.now());releaseWake();checkpoint()
+ if(open)modal('pause','Пауза',`<p>${esc(s.item.name)} · ${clock(s.record.duration)}</p>${btn('resume',icon('play',18)+'Продолжить','cta full')}${btn('finish','Завершить занятие','secondary full')}`)
 }
 function resume(){
  close();if(!s)return
- s.paused=false;s.halt();audio.unlock();requestWake();renderPlayer()
+ s.resume(performance.now());audio.unlock();requestWake();renderPlayer()
  if(s.silent&&!s.listened)listen()
+}
+function redo(change){
+ stopSounds();close()
+ if(change==='finished'||change==='block'){handle(change);return}
+ requestWake();renderPlayer()
+ if(s.silent&&!s.listened)listen()
+}
+function restartBar(){
+ cancelPreview();stopSounds()
+ const current=sections(s.events,s.meter).findIndex(([lo,hi])=>s.pos>=lo&&s.pos<hi)
+ const bar=s.from+Math.max(0,current)
+ s.configure({from:bar,to:bar,hand:s.hand,timed:false,bpm:s.bpm,practice:true})
+ renderPlayer()
 }
 function quit(){
  pause(false)
@@ -230,11 +251,10 @@ function input({type,note:n,velocity:v,time:t},virtual=false){
    if($('#monitor'))$('#monitor').textContent=recent
    if($('#incoming'))$('#incoming').textContent=recent
  }
- if(!down){notes.delete(n);if(virtual)audio.up(n);if(s&&!popup&&preview===null)handle(s.lift(n,t));lightKeys();return}
- if(!s||s.paused||popup||preview!==null||hasChoices(s.key))return
+ if(!down){notes.delete(n);if(virtual)audio.up(n);if(s&&(!popup||popup==='result')&&preview===null)handle(s.lift(n,t));lightKeys();return}
+ if(!s||s.paused||popup||preview!==null||!s.wantsNotes)return
  notes.set(n,v)
  if(virtual)audio.down(n,v)
- if(s.isPulse&&s.beatAt===null)visualBeat=1
  const dx=s.down(n,t,v)
  handle(dx);lightKeys()
 }
@@ -262,12 +282,12 @@ document.addEventListener('pointermove',e=>{
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>release(e.pointerId))
 const codes='KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote BracketLeft BracketRight Backslash Enter'.split(' ')
 document.addEventListener('keydown',e=>{
- if(popup||!s||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+ if(popup||!s||e.target.matches('input,select,textarea')||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
  if(e.code==='Escape'){e.preventDefault();pause();return}
  if(e.code==='Space'){e.preventDefault();pause();return}
  const i=codes.indexOf(e.code)
  const black=['KeyW','KeyE','KeyT','KeyY','KeyU','KeyO','KeyP'].indexOf(e.code)
- if((i<0&&black<0)||hasChoices(s.key))return
+ if((i<0&&black<0)||!s.wantsNotes)return
  const key=black>=0?document.querySelectorAll('#keys .black')[black]:document.querySelectorAll('#keys .white')[i]
  if(key){e.preventDefault();press(e.code,+key.dataset.note,['dynamics','balance'].includes(s.key)?(e.shiftKey?98:45):85)}
 })
@@ -285,20 +305,25 @@ document.addEventListener('change',e=>{
  if(e.target.id==='port'){selectedInput=e.target.value;midi.select(selectedInput)}
 })
 function apply(){
- const from=+($('#from')?.value||1),to=+$('#to')?.value||null
+ const from=+($('#from')?.value||s.from),to=+$('#to')?.value||s.to||null
  const select=$('#hand')
  const implicitRight=s.hand==='both'&&select?.value==='right'&&!select.querySelector('[value="both"]')
  const hand=implicitRight?s.hand:select?.value||s.hand
  if(to&&from>to){$('#from').focus();$('#from').setCustomValidity('Начало позже конца');$('#from').reportValidity();$('#from').setCustomValidity('');return}
- s.bpm=+$('#bpm').value
- if(!s.inCourse&&(hand!==s.hand||from!==s.from||to!==(s.to||s.item.pattern?.split(' ').length||null)))s.configure({hand,from,to})
+ if($('#bpm')){
+   const bpm=+$('#bpm').value
+   if(hand!==s.hand||from!==s.from||to!==(s.to||barsOf(s.item)||null)||(bpm!==s.bpm&&(s.pieceTimed||s.isPulse))){
+     s.configure({hand,from,to:to===barsOf(s.item)&&!s.to?null:to,bpm,timed:s.pieceTimed,practice:s.practice&&!s.inCourse})
+   }else s.bpm=bpm
+ }
+ saveHints(s,dialog.querySelectorAll('[data-hint]'));persist()
  resume()
 }
 async function perform(act,v,el){
  switch(act){
   case 'close':dismiss();break
   case 'settings':showSettings();break
-  case 'save':Object.assign(prefs,{level:+$('#level').value,names:$('#names').value,hints:$('#showhints').checked,bpm:+$('#bpm').value});persist();close();updateShell();break
+  case 'save':Object.assign(prefs,{level:+$('#level').value,names:$('#names').value,hints:$('#showhints').checked,idleSeconds:+$('#idleSeconds').value,support:-1,bpm:+$('#bpm').value});persist();close();updateShell();break
   case 'midi':showMidi();break
   case 'soundRetry':
     if(!prefs.volume){prefs.volume=55;persist();audio.volume(.55)}
@@ -319,33 +344,44 @@ async function perform(act,v,el){
   case 'playingSettings':pause(false);modal('setup','Упражнение',config(s));break
   case 'loop':s.loop=!s.loop;apply();toast(s.loop?'Повтор включён':'Повтор выключен');break
   case 'apply':apply();break
-  case 'hint':prefs.hints=!prefs.hints;persist();renderPlayer();break
-  case 'skip':stopSounds();handle(s.finishBlock(false));break
-  case 'again':stopSounds();s.reset();s.halt();renderPlayer();if(s.silent)listen();break
+  case 'hint':pause(false);modal('hints','Что показывать',hintSettings(s)+btn('apply','Сохранить','cta full'));break
+  case 'words':pause(false);modal('words',esc(s.item.name),`<p>${esc(s.item.help)}</p><div class="lyrics textSheet">${lyrics(study(s.item),-1,true)}</div>${btn('resume','К нотам','cta full')}`);break
+  case 'mode':
+    if(s.pieceTimed!==!!+v){cancelPreview();stopSounds();s.configure({timed:!!+v,hand:s.hand,from:s.from,to:s.to,bpm:s.bpm});renderPlayer()}
+    break
+  case 'countIn':{
+    const session=s
+    await audio.unlock()
+    if(s===session&&!popup&&preview===null&&s.phase==='ready'){s.start(performance.now());repaint()}
+    break
+  }
+  case 'restartBar':restartBar();break
+  case 'retryRound':redo(s.retry());break
+  case 'fixBar':redo(s.retry(true));break
+  case 'restore':cancelPreview();stopSounds();redo(s.restore());break
+  case 'continueRound':redo(s.continue());break
+  case 'skip':cancelPreview();stopSounds();handle(s.finishBlock(false));break
+  case 'again':cancelPreview();stopSounds();redo(s.retry());break
+  case 'listenAll':listen(true);break
   case 'listen':listen();break
-  case 'metro':if(s.isPulse){pause(false);modal('setup','Темп и ритм',config(s));break}
+  case 'metro':if(s.isPulse||s.pieceTimed){pause(false);modal('setup','Темп и ритм',config(s));break}
    s.metro=!s.metro;s.nextClick=null;el.classList.toggle('on',s.metro);if(s.metro)audio.unlock();break
   case 'answer':handle(s.choose(+v,performance.now()));break
   case 'more':handle(s.more(performance.now()));break
  }
 }
 setInterval(()=>{
- if(!s||s.paused||preview!==null&&!s.silent)return
+ if(!s||s.ended||s.paused||preview!==null||s.phase==='result')return
  const t=performance.now()
  if(s.key==='hold'&&s.pressAt!=null){
    const heldFor=Math.max(0,t-s.pressAt), expected=s.quarter*s.target.beats
    $('#feedback').textContent=(heldFor>=expected?'Отпусти':'Держи')+' · '+(heldFor/1000).toFixed(1)+' / '+(expected/1000).toFixed(1)+' с'
  }
- if(s.metro&&s.lastTime!=null){
-  if(s.nextClick==null){s.nextClick=t;visualBeat=0}
-  if(s.nextClick<t-100)s.nextClick=t
-  if(s.nextClick<=t+65){
-    const delay=Math.max(0,s.nextClick-t)
-    audio.click(visualBeat++%(s.key==='triple'?3:4)===0,delay/1000)
-    const el=$('#metro')
-    if(el)setTimeout(()=>{el.classList.add('beat');setTimeout(()=>el.classList.remove('beat'),105)},delay)
-    s.nextClick+=s.quarter
-  }
+ const click=s.takeClick(t)
+ if(click){
+   audio.click(click.accent,click.delay/1000)
+   const el=$('#metro')
+   if(el)setTimeout(()=>{el.classList.add('beat');setTimeout(()=>el.classList.remove('beat'),105)},click.delay)
  }
  handle(s.tick(t))
  if(!s)return
@@ -372,6 +408,6 @@ function activate(){
 return {
  run,leave,perform,reset,activate,checkpoint,modal,close,pause,
  status:()=>midi.getStatus(),get active(){return !!s},get popup(){return popup},
- hide(){stopSounds();if(s&&!s.paused)pause()},
+ hide(){if(s&&!s.paused&&s.phase!=='result')pause();else stopSounds()},
 }
 }

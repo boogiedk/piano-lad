@@ -3,17 +3,10 @@ import {test} from 'node:test'
 import {questions} from './app/course.js'
 import {activity,analysis} from './app/material.js'
 import {weeks} from './app/pathData.js'
-import {cards,catalog,completeLesson,pathView,progress,recommended,restTime} from './app/pathUI.js'
+import {cards,catalog,completeLesson,pathView,progress,recommended} from './app/pathUI.js'
 import {Session,hasChoices,mask} from './app/play.js'
 import {sections} from './app/score.js'
 import {log,merge,prefs} from './app/storage.js'
-
-const budgets = new Map([
-  [30,[4,4,6,4,5,6,1]],
-  [40,[5,5,8,5,7,8,2]],
-  [45,[6,5,9,5,8,10,2]],
-  [60,[8,7,12,7,10,13,3]]
-])
 
 function player(plan, weak = []) {
   return new Session(plan,0,weak,'Проверка курса',60)
@@ -36,121 +29,79 @@ function correctAnswer(session) {
   return index
 }
 
-function playNext(session, clock) {
-  const {t,release} = clock
-  const block = session.block
-  const key = session.key
-  const event = session.target
-  assert.ok(event)
-  for(const [note,at] of release) {
-    if(at <= t + .001) {
-      session.lift(note,Math.min(at,t))
-      release.delete(note)
-    }
-  }
-  const wait = event.beats * session.quarter
-  if(session.isPulse && event.notes.length === 0) {
-    clock.t += wait
-    session.tick(clock.t)
-  } else {
-    session.tick(t)
-    if(session.block === block && !session.ended) {
-      if(session.silent) session.listened = true
-      if(hasChoices(session.key)) {
-        assert.equal(session.choose(correctAnswer(session),t),'choice')
-        session.more(t + 300)
-        clock.t += 1200
-      } else {
-        for(const note of event.notes) {
-          assert.ok(Number.isInteger(note) && note >= 48 && note <= 72)
-          session.down(note,t,event.loud ? 100 : 40)
-          clock.notes++
-        }
-        clock.t += wait
-        if(key === 'hold') {
-          session.tick(clock.t)
-          if(!session.ended && session.block === block) session.lift(event.notes[0],clock.t)
-        } else if(event.bassHold) {
-          release.set(event.notes[0],t + event.bassHold * session.quarter)
-        }
+function playStage(s,clock) {
+  const block=s.block
+  let t=clock.t
+  const label=()=>JSON.stringify([block.courseDay,block.slot,s.key,s.pos,s.feedback])
+  if(s.silent)s.listened=true
+  if(s.key==='ear'||s.key.startsWith('theory')){
+    for(let i=0;i<8;i++){
+      s.listened=true
+      assert.equal(s.choose(correctAnswer(s),t),'choice',label())
+      s.more(t+=300)
+      if(s.earStage==='note'){
+        assert.equal(s.down(s.events[1].notes[0],t+=400),'choice',label())
+        s.more(t+=400)
       }
+      t+=1200
     }
+  }else{
+    if(s.pieceTimed){
+      s.start(t)
+      t=s.playAt
+    }
+    const releases=new Map()
+    const releaseDue=until=>{
+      for(const [note,at] of releases)if(at<=until+.001){s.lift(note,at);releases.delete(note)}
+    }
+    for(let i=0;s.phase!=='result'&&i<160;i++){
+      releaseDue(t)
+      s.tick(t)
+      if(s.phase==='result')break
+      if(s.silent)s.listened=true
+      const e=s.target
+      assert.ok(e,label())
+      const next=t+e.beats*s.quarter
+      for(const [j,n] of e.notes.entries()){
+        assert.ok(Number.isInteger(n)&&n>=48&&n<=72,label())
+        s.down(n,t,e.softBass?j===0?36:96:e.loud?100:40)
+        releases.set(n,t+((j===0&&e.bassHold)||e.beats)*s.quarter)
+      }
+      t=next
+      releaseDue(t)
+      s.tick(t)
+    }
+    releaseDue(Infinity)
   }
-  if(session.block !== block || session.ended) {
-    release.clear()
-    clock.t += 1000
-  }
+  assert.equal(s.phase,'result',label())
+  assert.equal(s.block,block,'Переход без согласия игрока')
+  assert.equal(s.attempt.miss,0,JSON.stringify([label(),s.attempt.errors]))
+  assert.ok(s.block.complete&&s.block.rounds>0&&s.block.ok>0,label())
+  s.continue()
+  clock.t=t+1800
 }
 
-function playStage(session, clock) {
-  const index = session.index
-  for(let i = 0; !session.ended && session.index === index; i++) {
-    assert.ok(i < 10000,`Этап ${session.block.courseDay + 1}.${session.block.slot + 1} не завершился`)
-    playNext(session,clock)
-  }
-}
-
-for(const [budget,allocation] of budgets) {
-  test(`40 занятий по ${budget} минут проходят с правильными ответами`, t => {
-    const previous = prefs.budget
-    prefs.budget = budget
-    t.after(() => { prefs.budget = previous })
-    assert.deepEqual(weeks.map(week => week.days.length),Array(8).fill(5))
-    assert.equal(cards.length,40)
-    assert.equal(cards.filter(card => card.check).length,8)
-    const spent = []
-    const clock = timing()
-    const covered = new Set()
-    for(const card of cards) {
-      const {plan,left,length} = progress(card.id,spent)
-      assert.equal(length,budget)
-      assert.deepEqual(left.map(step => step.slot),[0,1,2,3,4,5])
-      assert.deepEqual(plan.map(step => step.minutes),allocation.slice(0,6))
-      assert.equal(restTime(budget),allocation[6])
-      assert.equal(plan.reduce((sum,step) => sum + step.limit,restTime(budget) * 60),budget * 60)
-      assert.ok(plan.every(step => step.limit === step.minutes * 60))
-      const session = player(plan)
-      for(const stage of plan) {
-        covered.add(stage.key)
-        assert.equal(session.block.slot,stage.slot)
-        assert.equal(session.block.courseDay,card.id)
-        assert.equal(session.graded,card.check)
-        assert.equal(session.level,stage.level)
-        assert.equal(session.bpm,weeks[card.week].tempo)
-        if(stage.to) assert.equal(sections(session.events).length,stage.to - stage.from + 1)
-        if(stage.hand === 'left') assert.ok(session.events.every(event => event.notes.every(note => note < 60)))
-        if(stage.hand === 'right') assert.ok(session.events.every(event => event.notes.every(note => note >= 60)))
-        if(stage.key === 'chords') assert.ok(session.events.every(event => event.notes.length === 2))
-        if(stage.key === 'exam') assert.equal(session.events.length,16)
-        const block = session.block
-        playStage(session,clock)
-        assert.equal(session.index,stage.slot + 1)
-        assert.equal(block.seconds,stage.limit)
-        assert.equal(block.complete,true)
-        assert.ok(block.rounds > 0 && block.ok > 0)
-        assert.equal(block.miss,0)
-        assert.equal(block.first,100)
-        assert.equal(block.best,100)
-        if(stage.hand === 'both' && activity(stage.key).bass) {
-          assert.ok(block.bassHeld > 0,`Удержание баса в занятии ${card.id + 1}, этап ${stage.slot + 1}`)
-          assert.equal(block.bassShort ?? 0,0)
-          assert.equal(block.longGaps ?? 0,0)
-        }
-      }
-      const saved = session.checkpoint()
-      assert.equal(session.ended,true)
-      assert.equal(saved.complete,true)
-      assert.equal(saved.blocks.length,6)
-      assert.equal(saved.duration,(budget - restTime(budget)) * 60)
-      spent.unshift(saved)
-      assert.equal(progress(card.id,spent).left.length,0)
+test('Весь курс можно сыграть без ожидания таймера и без внезапного перехода',()=>{
+  const keys=new Set()
+  assert.equal(cards.length,40)
+  for(const card of cards){
+    const stages=progress(card.id,[]).plan
+    assert.equal(stages.length,6)
+    const s=player(stages), clock=timing()
+    for(const stage of stages){
+      keys.add(stage.key)
+      assert.equal(s.key,stage.key)
+      assert.equal(s.bpm,stage.tempo)
+      assert.equal(s.limit,0)
+      playStage(s,clock)
     }
-    assert.equal(spent.reduce((sum,row) => sum + row.blocks.length,0),240)
-    assert.equal(analysis(spent).auto,0)
-    for(const key of ['rest','triple','exam','theory','theory2','ear','echo']) assert.ok(covered.has(key),key)
-    t.diagnostic(`240 этапов, ${clock.notes} нажатий, 8 проверочных занятий`)
-  })
-}
+    assert.ok(s.ended)
+    const snapshot=s.checkpoint()
+    assert.equal(progress(card.id,[snapshot]).left.length,0,'Занятие '+(card.id+1))
+    assert.ok(snapshot.blocks.every(b=>b.best===100))
+  }
+  for(const key of ['rest','triple','pulse','hold','exam','ear','echo','piece6'])assert.ok(keys.has(key),key)
+})
 
 test('Пауза проходит без клавиши, нажатие на третью долю даёт ошибку', () => {
   for(const mistake of [false,true]) {
@@ -167,6 +118,9 @@ test('Пауза проходит без клавиши, нажатие на т�
     rhythm.tick(4000)
     assert.equal(rhythm.pos,3)
     rhythm.down(note,4000)
+    rhythm.tick(4600)
+    assert.equal(rhythm.pos,3)
+    rhythm.tick(5000)
     assert.equal(rhythm.pos,4)
     assert.equal(rhythm.block.ok,mistake ? 3 : 4)
     assert.equal(rhythm.block.miss,mistake ? 1 : 0)
@@ -178,18 +132,17 @@ test('В 3/4 две восьмые делят первую долю, такт з
   assert.equal(sections(rhythm.events,3).length,4)
   assert.deepEqual(rhythm.events.slice(0,4).map(event => event.beats),[.5,.5,1,1])
   for(const [index,onset] of [1000,1500,2000,3000,4000].entries()) {
-    assert.equal(rhythm.beatAt,index === 0 ? null : onset)
     rhythm.tick(onset)
+    assert.equal(rhythm.beatAt,index === 0 ? null : onset)
     rhythm.down(rhythm.target.notes[0],onset)
   }
+  rhythm.tick(4320)
   assert.equal(rhythm.block.ok,5)
   assert.equal(rhythm.block.miss,0)
 })
 
 test('Отпускание баса после последней верхней ноты учитывается в повторе такта', () => {
-  const stage = progress(15,[]).steps.find(item =>
-    item.key === 'piece5' && item.hand === 'both' && item.from === 1 && item.to === 1)
-  assert.ok(stage)
+  const stage={key:'piece5',hand:'both',from:1,to:1}
   for(const [releaseAt,metric] of [[2000,'bassShort'],[5000,'bassHeld']]) {
     const session = player([{...stage,tempo:60}])
     const notes = session.target.notes
@@ -239,102 +192,36 @@ test('В обеих викторинах засчитывается первый
   }
 })
 
-test('Таймер начинается с действия и сам по себе этап не завершает', () => {
-  const [stage] = progress(0,[]).plan
-  const session = player([{...stage,limit:1}])
-  assert.equal(session.tick(10000),undefined)
-  assert.equal(session.block.seconds,0)
-  session.down(session.target.notes[0],11000)
-  session.tick(13000)
-  assert.equal(session.block.seconds,1)
-  assert.equal(session.block.rounds,0)
-  assert.equal(session.block.complete,false)
-  assert.equal(session.ended,undefined)
-  const paused = session.checkpoint()
-  assert.equal(progress(0,[paused]).left.length,6)
-  const clock = {...timing(),t:13001}
-  playStage(session,clock)
-  assert.equal(session.block.rounds,1)
-  assert.equal(session.block.complete,true)
-  assert.equal(session.ended,true)
+test('Сохранённая незаконченная фраза остаётся в плане, целая зачтена',()=>{
+  const plan=progress(0,[]).plan
+  const s=player(plan), clock=timing()
+  s.tick(clock.t+90000)
+  assert.equal(s.block.seconds,0)
+  assert.equal(s.block.rounds,0)
+  playStage(s,clock)
+  s.listened=true
+  s.choose(correctAnswer(s),clock.t)
+  s.more(clock.t+400)
+  const history=[s.checkpoint()]
+  const p=progress(0,history)
+  assert.deepEqual(p.left.map(x=>x.slot),[1,2,3,4,5])
+  assert.equal(p.plan[0].key,plan[1].key)
+  assert.equal(p.plan[0].limit,0)
+  assert.equal(history[0].blocks[1].complete,false)
 })
 
-test('Продолжение берёт сохранённое время, длительность и только оставшиеся этапы', t => {
-  const previous = prefs.budget
-  prefs.budget = 30
-  t.after(() => { prefs.budget = previous })
-  const day = 0
-  const plan = progress(day,[]).plan
-  const initial = player(plan)
-  const clock = timing()
-  playStage(initial,clock)
-  for(let i = 0; i < 10; i++) playNext(initial,clock)
-  const saved = JSON.parse(JSON.stringify(initial.checkpoint()))
-  assert.equal(saved.complete,false)
-  const first = saved.blocks[0]
-  const partial = saved.blocks[1]
-  assert.equal(first.complete,true)
-  assert.equal(partial.complete,false)
-  assert.ok(partial.seconds > 0 && partial.seconds < plan[1].limit)
-
-  prefs.budget = 60
-  const remaining = progress(day,merge(saved))
-  assert.equal(remaining.length,30)
-  assert.equal(remaining.started,true)
-  assert.deepEqual(remaining.plan.map(step => step.slot),[1,2,3,4,5])
-  assert.equal(remaining.plan[0].limit,plan[1].limit - partial.seconds)
-  assert.equal(remaining.plan[0].spent,partial.seconds)
-
-  const resumed = player(remaining.plan)
-  while(!resumed.ended) playStage(resumed,clock)
-  const history = merge(saved,resumed.checkpoint(),saved)
-  assert.equal(history.length,2)
-  const finished = progress(day,history)
-  assert.equal(finished.left.length,0)
-  assert.equal(finished.length,30)
-  assert.deepEqual(finished.steps.map(step => step.spent),plan.map(step => step.limit))
-  assert.equal(finished.done,false)
-})
-
-test('Порог 80% и полная попытка обязательны на проверочном занятии', t => {
-  const previous = prefs.budget
-  prefs.budget = 30
-  t.after(() => { prefs.budget = previous })
-  const day = 39
-  const plan = progress(day,[]).plan
-  const success = player(plan)
-  const clock = timing()
-  while(!success.ended) playStage(success,clock)
-  const record = success.checkpoint()
-  const [first,...rest] = record.blocks
-  const withFirst = fields => [{...record,blocks:[{...first,...fields},...rest]}]
-  assert.equal(progress(day,[record]).left.length,0)
-  const invalidRecords = [
-    {complete:false},{rounds:0},{seconds:first.seconds - 1},
-    {ok:0,miss:100},{ok:79,miss:21},{ok:159,miss:41}
-  ]
-  for(const invalid of invalidRecords) {
-    assert.deepEqual(progress(day,withFirst(invalid)).left.map(step => step.slot),[0])
+test('Зачёт требует полную попытку с точностью от 80%, время не влияет',()=>{
+  const s=player(progress(4,[]).plan)
+  const clock=timing()
+  while(!s.ended)playStage(s,clock)
+  function remaining(patch){
+    const record=s.checkpoint()
+    Object.assign(record.blocks[0],patch)
+    return progress(4,[record]).left.length
   }
-  assert.equal(progress(day,withFirst({ok:80,miss:20})).left.length,0)
-})
-
-test('Движок отказывает в зачёте при 79,5% и засчитывает ровно 80%', () => {
-  const exam = progress(39,[]).plan.find(stage => stage.key === 'exam')
-  for(const [correct,credited] of [[159,false],[160,true]]) {
-    const session = player([{...exam,limit:200,tempo:60}])
-    for(let i = 0; i < 200; i++) {
-      const t = 1000 + i * 1000
-      session.tick(t)
-      session.down(i < correct ? session.target.notes[0] : 61,t)
-    }
-    session.tick(201000)
-    assert.equal(session.ended,true)
-    assert.equal(session.block.complete,true)
-    assert.equal(session.block.ok,correct)
-    assert.equal(session.block.miss,200 - correct)
-    assert.equal(session.block.done,credited)
-  }
+  for(const patch of [{best:79},{complete:false},{rounds:0},{ok:0,miss:10,best:0}])assert.equal(remaining(patch),1)
+  assert.equal(remaining({best:80,seconds:0}),0)
+  assert.equal(remaining({best:undefined,ok:159,miss:41}),1)
 })
 
 test('Подтверждение занятия и всего курса требует шести завершённых этапов', t => {
@@ -390,7 +277,7 @@ test('Подтверждение занятия и всего курса тре�
   while(!final.ended) playStage(final,clock)
   log.rows = [final.checkpoint()]
   assert.equal(progress(last).left.length,0)
-  assert.match(pathView(last),/Да, получилось/)
+  assert.match(pathView(last),/Отметить занятие пройденным/)
   assert.doesNotMatch(catalog(),/Курс завершён/)
 
   completeLesson(last)
@@ -411,32 +298,14 @@ test('Номера пьес соответствуют названиям и у�
   assert.ok(progress(36,[]).steps.some(stage => stage.key === 'piece9'))
 })
 
-test('Первая ошибка в пьесе переносится в упражнение и выбор соседних тактов', () => {
-  const day = 35
-  const plan = progress(day,[]).plan
-  const transition = plan.find(stage => stage.transition)
-  assert.deepEqual([transition.from,transition.to],[4,6])
-  const session = player([plan[0],transition])
-  const clock = timing()
-  const [start] = sections(session.events)[6]
-  while(session.pos < start) playNext(session,clock)
-  const expected = [...session.target.notes]
-  session.down(61,clock.t)
-  assert.equal(session.block.miss,1)
-  assert.deepEqual(session.block.weak,expected)
-  assert.equal(session.block.retryBar,7)
-  playStage(session,clock)
-  assert.equal(session.index,1)
-  assert.equal(session.key,'piece6')
-  assert.deepEqual([session.from,session.to],[6,8])
-  assert.equal(sections(session.events).length,3)
-
-  const history = [session.checkpoint()]
-  const resumed = progress(day,history).steps.find(stage => stage.transition)
-  assert.deepEqual([resumed.from,resumed.to],[6,8])
-  const {weak} = analysis(history)
-  assert.deepEqual(weak,expected)
-  const review = player([{key:'review'}],weak)
-  assert.ok(review.events.filter((_,index) => index % 2 === 0)
-    .every((event,index) => event.notes[0] === weak[index % weak.length]))
+test('Место первой ошибки в пьесе сохраняется в истории и возвращается при повторении',()=>{
+  const session=player([{key:'piece6',hand:'both',from:6,to:8,tempo:60}])
+  const wanted=[...session.target.notes]
+  session.down(47,1000)
+  assert.equal(session.block.retryBar,6)
+  assert.deepEqual(session.block.weak,wanted)
+  const {weak}=analysis([session.checkpoint()])
+  assert.deepEqual(weak,wanted)
+  const review=player([{key:'review'}],weak)
+  assert.ok(review.events.filter((_,index)=>index%2===0).every((e,i)=>e.notes[0]===weak[i%weak.length]))
 })

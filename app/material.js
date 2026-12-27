@@ -1,4 +1,5 @@
 import {white,sections} from './score.js'
+import {songbook} from './songbook.js'
 
 export const levels=['Первые шаги','Уверенная игра','Две руки']
 export const times=[5,10,15,20,30]
@@ -7,9 +8,9 @@ const catalog=[
   ['steps','Шаги и повторы','Чтение с листа','Посмотри, куда идёт следующая нота. Одинаковая высота — повтор, соседняя линия и промежуток — шаг. Сыграй строку под счёт.','stairs'],
   ['read','Скрипичный ключ','Правая рука','Начни от до первой октавы (C4) на добавочной линии снизу. Сперва назови ноту, затем нажми клавишу.','treble'],
   ['bass','Басовый ключ','Левая рука','Найди до малой октавы (C3), на октаву левее центрального до. Фа (F3) — линия между точками басового ключа.','bass'],
-  ['pulse','Ровный пульс','Ритм','Сыграй первую ноту в удобный момент. Она задаст начало отсчёта. Дальше попадай в щелчки. Белая нота со штилем длится два удара.','pulse'],
+  ['pulse','Ровный пульс','Ритм','Начни на любой удар и считай до четырёх. Нажимай вовремя и держи звук до следующей доли. Половинная длится две доли. Играй без педали.','pulse'],
   ['rest','Пауза','Ритм','Считай до четырёх. Играй на «раз», «два» и «четыре». На «три» не нажимай клавишу.','pulse'],
-  ['triple','Три доли','Размер 3/4','Считай «раз-и, два, три». На «раз-и» сыграй два коротких звука, дальше по одному на долю.','pulse'],
+  ['triple','Три доли','Размер 3/4','Считай «раз, два, три». Если видишь пару восьмых, раздели первую долю на «раз-и».','pulse'],
   ['scale','Гамма до мажор','Техника','Играй на белых клавишах. Правой рукой после ми вверх подведи большой палец к фа. Левой после соль вверх перенеси третий палец на ля.','stairs'],
   ['chords','Созвучия','Гармония','Ноты друг над другом играются вместе. Сначала поставь пальцы на клавиши без звука, затем нажми их одним движением.','stack'],
   ['hands','Вместе по октавам','Координация','Найди до в соседних октавах. Веди руки в одну сторону и нажимай обе клавиши одновременно. Для разбора выбери одну руку.','hands'],
@@ -23,7 +24,7 @@ const catalog=[
   ['hold','Длина звука','Длительности','Зажми клавишу на указанное число долей и вовремя отпусти. Не пользуйся педалью. Считаем время между нажатием и отпусканием, а не затухание звука.','clock'],
   ['flash','Поймай ноту','Игра на скорость','За 45 секунд найди как можно больше нот. Каждая серия верных ответов увеличивает очки за следующий. Ошибка сбрасывает серию.','bolt','game'],
   ['echo','Эхо','Музыкальная память','Послушай и повтори без подсказок. Каждый верный ответ удлиняет цепочку. Слушай с начала и повторяй все звуки по порядку.','ear','game'],
-  ['ear','Выше или ниже?','Игра на слух','Послушай два звука. Куда движется второй относительно первого? Ответь кнопкой. Можно послушать ещё раз.','waves','game'],
+  ['ear','Выше или ниже?','Игра на слух','Послушай два звука. Куда движется второй относительно первого? Ответь кнопкой. На следующих уровнях найди второй звук на клавишах.','waves','game'],
   ['exam','Чтение без подсказок','Тест на клавишах','Сыграй незнакомую строку. На каждую ноту даётся одна попытка. Оценивается высота с учётом октавы, темп свободный.','target','test'],
   ['theory','Ноты и клавиши','Тест на знания','Определи ноты и ориентиры на клавиатуре. После каждого ответа будет короткое объяснение.','book','test'],
   ['theory2','Ритм и гармония','Тест на знания','Проверь, как ты считаешь длительности и понимаешь созвучия. После каждого ответа будет короткое объяснение.','pulse','test']
@@ -52,11 +53,18 @@ const drills=[
  ['Письмо из мая','Ответ на короткую фразу','31 2234 54 3 21 3324 32 1',0,64],
  ['У тихой пристани','Плавная смена баса','32 1353 43 2 53 2124 31 1',1,58,'14151351']
 ]
-export const pieces=drills.map(([name,tag,pattern,level,bpm,bass],i)=>({
+export const pieces=[...drills.map(([name,tag,pattern,level,bpm,bass],i)=>({
   name,tag,pattern,level,bpm,bass,tone:i%5,type:'piece',id:'piece'+i,icon:'music',
+  bars:pattern.split(' ').length,song:false,hasLyrics:false,
   help:'Прочитай первый такт и начни медленно. '+(bass?'Нижнюю ноту держи четыре доли, пока правая рука играет верхнюю строку. Разучи руки по очереди.':'Мелодия написана для правой руки. Можно разучить её и левой, на октаву ниже.')+' Для повтора выбери такты в настройках.'
-}))
+})),...songbook]
 export function study(p,hand='both'){
+  if(p.scoreBars){
+    const shift=hand==='left'?-12:0
+    return p.scoreBars.flatMap((bar,i)=>bar.map(({pitch,beats,lyric,line})=>({
+      ...event(pitch+shift,beats),bar:i+1,...(lyric?{lyric,line}:{})
+    })))
+  }
   return p.pattern.split(' ').flatMap((bar,i)=>{
     const b=p.bass?left[+p.bass[i]-1]:null
     if(b && hand==='left')return [event(b,4,[6-Number(p.bass[i])])]
@@ -75,9 +83,8 @@ export function study(p,hand='both'){
 export const keyboardSpan=events=>{
   const ns=events.flatMap(e=>e.notes)
   let a=Math.min(...ns),b=Math.max(...ns)
-  if(a>=60)return [60,72]
-  if(b<60)return [48,60]
-  return [48,b<=67?67:72]
+  const lo=a>=60?60:Math.min(48,a),hi=b<60?60:Math.max(a<60&&b<=67?67:72,b)
+  return [white(lo)?lo:lo-1,white(hi)?hi:hi+1]
 }
 const handHints=(n,base)=>{
   const offset=(base===60?right:left).indexOf(n)
@@ -86,7 +93,7 @@ const handHints=(n,base)=>{
 export function generate(id,opts={}){
   const {level=0,hand='both',weak=[],round=0}=opts
   if(id.startsWith('piece')){
-    const es=study(activity(id),hand),bounds=sections(es)
+    const es=study(activity(id),hand),bounds=sections(es,activity(id).meter?.beats)
     return es.slice(bounds[(opts.from||1)-1]?.[0]||0,bounds[(opts.to||bounds.length)-1]?.[1]||es.length)
   }
   const low=id==='bass'||(hand==='left'&&!['read','flash','echo','review'].includes(id))
@@ -119,14 +126,15 @@ export function generate(id,opts={}){
   if(id==='dynamics')return [0,1,1,0,1,0,0,1].map((loud,i)=>({...event(right[i%4],1),loud:!!loud}))
   if(id==='hold')return [1,1,2,2,2,4,1,1,2].map((d,i)=>event(right[i%3],d))
   if(id==='rest'||id==='triple'){
-    return Array.from({length:4},()=>id==='rest'?[event(plane[0]),event(plane[0]),event([]),event(plane[0])]:[.5,.5,1,1].map(d=>event(plane[0],d))).flat()
+    return Array.from({length:4},()=>id==='rest'?[event(plane[0]),event(plane[0]),event([]),event(plane[0])]:(level?[.5,.5,1,1]:[1,1,1]).map(d=>event(plane[0],d))).flat()
   }
   if(id==='pulse'){
-    const beats=level===0?[1,1,1,1,1,1,2]:level===1?[1,2,1,2,1,1]:[1,.5,.5,1,1,.5,.5,1,2]
-    return [...beats,...beats].map(d=>event(plane[0],d))
+    // Сохраняем один темп, меняем расположение длинной ноты в следующей фразе.
+    const patterns=level===0?[[1,1,1,1]]:level===1?[[1,1,2],[2,1,1],[1,2,1],[2,2]]:[[1,.5,.5,2],[.5,.5,1,1,1],[2,1,.5,.5],[1,2,1]]
+    return seq(level?4:2,i=>patterns[(round+i)%patterns.length]).flat().map(d=>event(plane[0],d))
   }
   if(id==='ear'){
-    const start=choose([2,3,4]), direction=choose([-1,0,1]), distance=level===0?2:choose([1,2])
+    const start=choose([2,3,4]), direction=choose([-1,0,1]), distance=level===0?2:level===1?1:choose([1,2])
     return [event(right[start]),event(right[start+direction*distance])]
   }
   if(id==='echo'){
@@ -147,6 +155,13 @@ export function generate(id,opts={}){
     return event(choose(pool))
   })
 }
+export function repertoire(){
+  return [
+    ['Песни со словами',pieces.filter(p=>p.hasLyrics)],
+    ['Классическая музыка',pieces.filter(p=>p.scoreBars&&!p.hasLyrics)],
+    ['Учебные миниатюры',pieces.filter(p=>!p.scoreBars)]
+  ]
+}
 export function accuracy(block){
   const attempts=block.ok+block.miss
   return attempts?Math.round(100*block.ok/attempts):null
@@ -165,7 +180,7 @@ export function analysis(rows){
   }
   const recent=blocks.filter(b=>b.ok+b.miss>=4&&['read','bass','chords','hands','steps','pulse','scale','hold','dynamics'].includes(b.key)).slice(0,10)
   const focus=recent.filter((b,i)=>recent.findIndex(x=>x.key===b.key)===i && accuracy(b)<80).sort((a,b)=>accuracy(a)-accuracy(b))[0]?.key
-  const done=new Set(blocks.filter(b=>b.complete&&b.done!==false&&accuracy(b)>=80&&(!b.from||b.from===1)&&(!b.to||b.to===activity(b.key)?.pattern?.split(" ").length)&&(!activity(b.key)?.bass||b.hand==="both")).map(b=>b.key))
+  const done=new Set(blocks.filter(b=>b.complete&&b.done!==false&&accuracy(b)>=80&&(!b.from||b.from===1)&&(!b.to||b.to===(activity(b.key)?.bars??activity(b.key)?.pattern?.split(" ").length))&&(!activity(b.key)?.bass||b.hand==="both")).map(b=>b.key))
   const suggested=pieces.find(p=>p.level<=auto&&!done.has(p.id))||pieces.filter(p=>p.level<=auto).at(-1)
   return {weak,auto,challenge,focus,done,suggested,blocks}
 }

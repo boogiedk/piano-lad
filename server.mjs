@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { fileURLToPath } from 'node:url'
+import { pieces } from './app/material.js'
 import { isAppPath } from './app/routes.js'
 import { openStore } from './db.mjs'
 import { clientAreas, clientCodes, createLogger, errorDetails, requestIdPattern } from './logger.mjs'
@@ -267,7 +268,7 @@ async function serveApi(request, response, context, store, limiter, diagnostics,
       if (!store.userForSession(digest, Date.now())) throw new RequestError(401, 'sign_in_required')
       context.sessionDigest = digest
       const body = await readJson(request)
-      validateSave(body)
+      validateSave(body, new Set(pieces.map(piece => piece.id)))
       store.save(digest, Date.now(), body)
       return json(response, 200, { ok: true })
     }

@@ -107,10 +107,11 @@ export function decodeJson(json) {
   return value
 }
 
-export function validateSave({ userId, session, prefs, previousQueue }) {
-  const validQueue = value => Array.isArray(value) && value.length <= 11 &&
-    value.every(key => typeof key === 'string' && /^piece(?:[0-9]|10)$/.test(key))
-  if (previousQueue !== undefined && (!validQueue(previousQueue) || !validQueue(prefs?.queue))) {
+export function validateSave({ userId, session, prefs, previousQueue }, catalogue) {
+  const validQueue = value => Array.isArray(value) && value.length <= (catalogue?.size ?? 64) &&
+    value.every(key => typeof key === 'string' && (catalogue ? catalogue.has(key) : /^piece(?:[0-9]|10|-[a-z0-9-]{1,48})$/.test(key)))
+  if ((previousQueue !== undefined && (!validQueue(previousQueue) || !validQueue(prefs?.queue))) ||
+      (prefs?.queue !== undefined && !validQueue(prefs.queue))) {
     throw new RequestError(400, 'invalid_prefs')
   }
   if (typeof userId !== 'string' || (session === undefined && prefs === undefined)) {

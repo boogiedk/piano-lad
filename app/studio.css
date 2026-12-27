@@ -146,3 +146,52 @@ p,li{text-wrap:pretty}
 }
 @media(max-height:540px) and (orientation:landscape){.stageHint{display:none}}
 @media(max-width:365px){.page .segments :is(button,a:where([data-route])){font-size:12px;padding:9px 5px}.pathDays :is(button,a:where([data-route])){font-size:11px}.pathLead{padding:14px}.catalog .cover{display:none}.welcome h1{font-size:23px}}
+
+/* Режимы игры и результат фразы */
+.studio [hidden]{display:none}
+.pieceMode,.measurements{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+.pieceMode{margin:0 auto 10px}
+.pieceMode .segments{margin:0;background:#f3f5ef;border-radius:14px}
+.pieceMode .segments button,.pieceMode button.link{min-height:36px;font-size:14px;padding:7px 12px}
+.pieceMode .chosen{box-shadow:inset 0 0 0 1px #b4cdbd}
+.pieceMode button.cta{min-height:38px;font-size:14px;padding:8px 15px}
+.lyrics{font-size:clamp(18px,2.4vw,25px);font-weight:680;line-height:1.55;margin-bottom:8px;overflow-wrap:anywhere}
+.lyrics mark{color:#17383b;background:#d1f39f;border-radius:6px;box-shadow:0 0 0 3px #d1f39f}
+.textSheet{padding:10px 0 16px}
+.support{min-width:0;margin:18px 0;border-radius:17px;border:1px solid var(--line);padding:3px 16px}
+.support legend{font-weight:780;padding:2px 6px}
+.support .field{font-weight:600;line-height:1.35;margin:10px 0;font-size:15px}
+.support input{accent-color:#315d4a;flex-shrink:0}
+.measurements{margin:20px auto 16px;flex-wrap:nowrap}
+.measurements>div{flex:1;background:#e6eee6;color:#315d4a;text-align:center;border-radius:15px;font-size:14px;padding:14px 5px}
+.measurements b{display:block;color:var(--ink);font-size:22px;letter-spacing:-.03em}
+.nextCue{line-height:1.55;padding:14px 16px;border:1px solid #d5e0d5;border-radius:16px;margin:12px auto}
+.nextCue small{display:block;color:#315d4a;font-size:13px;font-weight:800;margin-bottom:5px}
+.milestone button{white-space:normal;overflow-wrap:anywhere}
+.milestone .full{margin-top:8px}
+@media(max-width:640px),(max-height:680px){
+ .pieceMode{gap:4px;margin-bottom:5px}
+ .pieceMode .segments button,.pieceMode button.link,.pieceMode button.cta{min-height:32px;font-size:12px;padding:6px 9px}
+ .scorebox:has(.pieceMode) .staff{height:clamp(120px,20dvh,165px)}
+ .scorebox:has(.pieceMode) .staff.double{height:clamp(156px,24dvh,223px)}
+ .measurements>div{padding:10px 2px;font-size:11px}
+ .measurements b{font-size:17px}
+ .milestone .nextCue{font-size:14px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .pieceMode{margin:auto;gap:2px}
+ .pieceMode .segments button,.pieceMode button.link,.pieceMode button.cta{min-height:26px;font-size:11px;padding:2px 8px}
+ .scorebox:has(.pieceMode) .staff{height:24dvh}
+ .scorebox:has(.pieceMode) .staff.double{height:33dvh}
+ .lyrics{font-size:15px}
+}
+
+.pathSettings .support .field{display:flex;align-items:center;gap:12px}
+.pathSettings .support input{width:21px;height:21px}
+.pathSettings .support{padding:7px 12px}
+
+.repertoire{margin:0 0 32px}
+.repertoire h2{margin-bottom:13px;font-size:clamp(20px,3vw,26px)}
+.repertoire .piece h3{line-height:1.28}
+.repertoire .pieceBtn{min-width:0}
+.repertoire .stretch{overflow-wrap:anywhere}

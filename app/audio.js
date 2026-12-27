@@ -312,7 +312,7 @@ export function createAudio() {
     let end = context.currentTime + 0.035
     const steps = []
     for (const event of events) {
-      if (!event || !Array.isArray(event.notes) || ![0.5, 1, 2, 4].includes(event.beats)) return false
+      if (!event || !Array.isArray(event.notes) || ![0.5, 1, 1.5, 2, 3, 4].includes(event.beats)) return false
       const start = end
       end += event.beats * secondsPerBeat
       if (!Number.isFinite(end) || end <= start) return false
